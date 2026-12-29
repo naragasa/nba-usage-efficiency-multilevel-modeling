@@ -15,6 +15,8 @@
 - Only about 6.5% of the variation in TS% was between teams. We detected no association with team
   pace or 3-point attempt rate.
 
+**Read more:** [Full report](report/final_report.pdf) · [Exploration](analysis/01_eda.md) · [Models](analysis/02_models.md) · [Diagnostics](analysis/03_diagnostics.md)
+
 ## Method
 
 Players (level 1) nested in teams (level 2), with TS% as the response. We compared nested linear
