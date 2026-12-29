@@ -43,8 +43,8 @@ summary(ml$M0)
     Formula: ts ~ 1 + (1 | team)
        Data: data
 
-         AIC      BIC   logLik deviance df.resid 
-      1956.0   1967.3   -975.0   1950.0      323 
+          AIC       BIC    logLik -2*log(L)  df.resid 
+       1956.0    1967.3    -975.0    1950.0       323 
 
     Scaled residuals: 
         Min      1Q  Median      3Q     Max 
@@ -153,7 +153,7 @@ c(p_mixture = 0.5 * pchisq(x, 1, lower.tail = FALSE) + 0.5 * pchisq(x, 2, lower.
 ```
 
     p_mixture 
-    0.7681632 
+    0.7681633 
 
 ## Section 3.3 and Table 3: Full model (REML)
 
@@ -173,10 +173,10 @@ summary(reml$full)
     -3.1606 -0.6050 -0.0449  0.6558  3.0930 
 
     Random effects:
-     Groups   Name        Variance  Std.Dev. Corr 
-     team     (Intercept) 1.995e+00 1.41230       
-              usage_c     5.675e-04 0.02382  -1.00
-     Residual             1.837e+01 4.28651       
+     Groups   Name        Variance  Std.Dev. Corr  
+     team     (Intercept) 1.995e+00 1.41230        
+              usage_c     5.675e-04 0.02382  -1.00 
+     Residual             1.837e+01 4.28651        
     Number of obs: 326, groups:  team, 30
 
     Fixed effects:
@@ -207,10 +207,10 @@ var_parts(reml$full)
 ```
 
          group       term1   term2      variance  sd_or_corr
-    1     team (Intercept)    <NA>  1.9945908044  1.41229983
+    1     team (Intercept)    <NA>  1.9945908029  1.41229983
     2     team     usage_c    <NA>  0.0005674854  0.02382195
     3     team (Intercept) usage_c -0.0336437391 -1.00000000
-    4 Residual        <NA>    <NA> 18.3741900472  4.28651257
+    4 Residual        <NA>    <NA> 18.3741900479  4.28651257
 
 ``` r
 isSingular(reml$full)
@@ -241,7 +241,7 @@ lrt(ml$full_noint, ml$full)         # usage x pace
     # A tibble: 1 × 3
          chisq    df p_value
          <dbl> <int>   <dbl>
-    1 0.000334     1   0.985
+    1 0.000339     1   0.985
 
 ## Section 3.4: Final model (M5, ML)
 
@@ -253,8 +253,8 @@ summary(final)
     Formula: ts ~ usage_c * pos_group + mpg_c + (1 | team)
        Data: data
 
-         AIC      BIC   logLik deviance df.resid 
-      1904.1   1938.1   -943.0   1886.1      317 
+          AIC       BIC    logLik -2*log(L)  df.resid 
+       1904.1    1938.1    -943.0    1886.1       317 
 
     Scaled residuals: 
         Min      1Q  Median      3Q     Max 

@@ -3,6 +3,8 @@
 **Does a bigger offensive role make an NBA player less efficient?** A multilevel analysis of
 326 players on 30 teams (2024-25 season), using R and `lme4`.
 
+*Team project for STAT 4740, Multilevel and Mixed Modeling, at Cal Poly - San Luis Obispo (Fall 2026).*
+
 ![Usage and true shooting percentage by position](figures/fig08_final_usage_by_position.png)
 
 ## Findings
@@ -52,6 +54,15 @@ Rscript run_all.R
 
 ## Authors
 
-Lin Khant, Gil Lazar and Nico Ragasa, for STAT 4740.
+Lin Khant, Gil Lazar and Nico Ragasa.
 
-**My contribution:** _[replace with what you did]_
+**My contribution:** I developed the research question and defined the initial variables and units.
+I then used R to carry out the exploratory data analysis at the player and team levels, looking at variable
+distributions, correlations between variables, and interactions. I also compared our fitted models,
+checked the diagnostics of our final model, and discussed its effectiveness and findings.
+
+## AI assistance
+
+After the course, I used Claude (Anthropic) to help reorganize the code and construct this repository.
+It also wrote some new code, including models and figures in the report missing from my original files, and drafted the README.
+I reviewed the results.
