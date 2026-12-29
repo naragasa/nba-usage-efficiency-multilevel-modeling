@@ -1,0 +1,9 @@
+data/raw/
+data/processed/
+.Rproj.user/
+.Rhistory
+.RData
+.quarto/
+.DS_Store
+
+/.quarto/

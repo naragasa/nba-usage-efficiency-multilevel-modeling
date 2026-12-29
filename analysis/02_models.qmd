@@ -1,0 +1,251 @@
+---
+title: "2. Model building and results"
+---
+
+```{r}
+source(here::here("R", "setup.R"))
+source(here::here("R", "models.R"))
+nba  <- load_nba()
+ml   <- fit_models(nba, REML = FALSE)   # for comparing fixed effects
+reml <- fit_models(nba, REML = TRUE)    # for comparing random effects
+final <- ml$M5
+```
+
+Singular fit messages are expected for models with random usage slopes: there is too
+little data per team to estimate the slope variance well.
+
+## Table 2: One-way ANOVA
+
+```{r}
+tab2 <- anova(lm(ts ~ team, data = nba))
+tab2
+invisible(save_table(as_tibble(as.data.frame(tab2), rownames = "source"), "table2_anova"))
+```
+
+## Null model (M0) and Figure 2
+
+```{r}
+#| fig-height: 7
+summary(ml$M0)
+v0 <- var_parts(ml$M0)$variance    # [1] team, [2] residual
+c(ICC = v0[1] / sum(v0))
+confint(ml$M0, parm = "(Intercept)", method = "Wald")
+
+team_effects <- function(m) {
+  as.data.frame(ranef(m, condVar = TRUE)) |>
+    mutate(lo = condval - 1.96 * condsd, hi = condval + 1.96 * condsd)
+}
+re0 <- team_effects(ml$M0) |>
+  mutate(across(c(condval, lo, hi), ~ .x + fixef(ml$M0)[[1]]), grp = fct_reorder(grp, condval))
+fig2 <- ggplot(re0, aes(condval, grp)) +
+  geom_vline(xintercept = fixef(ml$M0)[[1]], linetype = "dashed", color = "grey50") +
+  geom_linerange(aes(xmin = lo, xmax = hi), color = "grey60") +
+  geom_point(size = 2, color = blue) +
+  labs(title = "Estimated team average TS% (null model)",
+       subtitle = "Dashed line = overall average; bars = 95% intervals",
+       x = "True shooting %", y = NULL)
+save_fig(fig2, "fig02_null_team_means", 8, 7)
+```
+
+## Table A1: Model sequence
+
+```{r}
+steps <- paste0("M", 0:7)
+previous <- c(M1 = "M0", M2 = "M1", M3 = "M2", M4 = "M3", M5 = "M4", M6 = "M5", M7 = "M6")
+
+tabA1 <- map_dfr(steps, function(s) {
+  m <- ml[[s]]
+  row <- tibble(model = s, parameters = attr(logLik(m), "df"),
+                deviance_ml = -2 * as.numeric(logLik(m)), aic_ml = AIC(m))
+  if (s == "M0") return(row)
+  p <- previous[[s]]
+  # M6 changes only the random part, so it is tested with REML
+  test <- if (s == "M6") {
+    lrt(reml[[p]], reml[[s]])
+  } else if (attr(logLik(m), "df") < attr(logLik(ml[[p]]), "df")) {
+    lrt(m, ml[[p]])
+  } else {
+    lrt(ml[[p]], m)
+  }
+  bind_cols(row, tibble(compared_with = p), test)
+})
+save_table(tabA1, "tableA1_model_building")
+
+# Removing one M1 predictor at a time
+map_dfr(c("usage_c", "pos_group", "mpg_c"), function(v) {
+  smaller <- lmer(update(formulas$M1, paste(". ~ . -", v)), data = nba, REML = FALSE)
+  bind_cols(tibble(removed = v), lrt(smaller, ml$M1))
+})
+
+# Random slope test allowing for a variance on its boundary
+x <- lrt(reml$M5, reml$M6)$chisq
+c(p_mixture = 0.5 * pchisq(x, 1, lower.tail = FALSE) + 0.5 * pchisq(x, 2, lower.tail = FALSE))
+```
+
+## Section 3.3 and Table 3: Full model (REML)
+
+```{r}
+summary(reml$full)
+var_parts(reml$full)
+isSingular(reml$full)
+confint(reml$full, parm = "pos_groupCenter", method = "Wald")
+lrt(reml$full_noslope, reml$full)   # random slope
+lrt(ml$full_noint, ml$full)         # usage x pace
+```
+
+## Section 3.4: Final model (M5, ML)
+
+```{r}
+summary(final)
+fixed <- as_tibble(coef(summary(final)), rownames = "term") |>
+  rename(estimate = Estimate, se = `Std. Error`, t = `t value`) |>
+  mutate(lower = estimate - 1.96 * se, upper = estimate + 1.96 * se,
+         p_approx = 2 * pnorm(-abs(t)))
+save_table(fixed, "final_model_fixed_effects")
+var_parts(final)
+
+# Usage slope for each position, per 10 usage points
+b <- fixef(final); V <- as.matrix(vcov(final))
+terms <- list(Guard   = "usage_c",
+              Forward = c("usage_c", "usage_c:pos_groupForward"),
+              Center  = c("usage_c", "usage_c:pos_groupCenter"))
+slopes <- map_dfr(terms, function(k) {
+  est <- sum(b[k]); se <- sqrt(sum(V[k, k]))
+  tibble(per_10_usage = 10 * est, lower = 10 * (est - 1.96 * se),
+         upper = 10 * (est + 1.96 * se), p_approx = 2 * pnorm(-abs(est / se)))
+}, .id = "position")
+save_table(slopes, "final_model_usage_slopes")
+```
+
+## Table 4: Variance explained
+
+```{r}
+v5 <- var_parts(final)$variance
+tab4 <- tibble(model = c("Null", "Final"), tau0_sq = c(v0[1], v5[1]), sigma_sq = c(v0[2], v5[2])) |>
+  mutate(level1_explained = 1 - sigma_sq / v0[2], level2_explained = 1 - tau0_sq / v0[1])
+save_table(tab4, "table4_variance_explained")
+```
+
+## Figures 5 and 6: Position effects
+
+These use models that include the team predictors (M2 and M3).
+
+```{r}
+# Fixed-effect predictions with standard errors
+add_ci <- function(newdata, m) {
+  X <- model.matrix(delete.response(terms(formula(m, fixed.only = TRUE))), newdata)
+  newdata$fit <- as.vector(X %*% fixef(m))
+  newdata$se  <- sqrt(rowSums((X %*% as.matrix(vcov(m))) * X))
+  newdata
+}
+levs <- levels(nba$pos_group)
+
+pos_pred <- tibble(pos_group = factor(levs, levs), usage_c = 0, mpg_c = 0, pace_c = 0, tpa_c = 0) |>
+  add_ci(ml$M2)
+set.seed(4740)
+fig5 <- ggplot(nba, aes(pos_group, ts, color = pos_group)) +
+  geom_jitter(width = 0.15, height = 0, alpha = 0.35) +
+  geom_errorbar(data = pos_pred, aes(y = fit, ymin = fit - 1.96 * se, ymax = fit + 1.96 * se),
+                width = 0.15, color = "black") +
+  geom_point(data = pos_pred, aes(y = fit), color = "black", size = 3.5) +
+  scale_color_manual(values = pos_cols, guide = "none") +
+  labs(title = "Centers shoot about 5 points better",
+       subtitle = "Dots = players; black = model estimate (other variables at average)",
+       x = NULL, y = "True shooting %")
+save_fig(fig5, "fig05_ts_by_position")
+
+# Prediction grid over each position's observed usage range
+usage_grid <- nba |>
+  group_by(pos_group) |>
+  summarise(usage = list(seq(min(usage), max(usage), 0.5))) |>
+  unnest(usage) |>
+  mutate(usage_c = usage - mean(nba$usage), mpg_c = 0, pace_c = 0, tpa_c = 0)
+
+usage_plot <- function(m, title, subtitle, band) {
+  pred <- add_ci(usage_grid, m)
+  p <- ggplot(nba, aes(usage, ts, color = pos_group, fill = pos_group)) +
+    geom_point(alpha = 0.25)
+  if (band) p <- p + geom_ribbon(data = pred, aes(y = fit, ymin = fit - 1.96 * se,
+                                                  ymax = fit + 1.96 * se),
+                                 alpha = 0.15, color = NA)
+  p + geom_line(data = pred, aes(y = fit), linewidth = 1.4) +
+    scale_color_manual(values = pos_cols) + scale_fill_manual(values = pos_cols) +
+    labs(title = title, subtitle = subtitle, x = "Usage rate (%)", y = "True shooting %",
+         color = NULL, fill = NULL) +
+    theme(legend.position = "top")
+}
+save_fig(usage_plot(ml$M3, "Only centers lose efficiency as usage rises",
+                    "Lines = model estimates (minutes, pace, 3PA rate at average)", FALSE),
+         "fig06_usage_by_position")
+```
+
+## Figures 7 and 8: Final model
+
+```{r}
+#| fig-height: 7
+re5 <- team_effects(final) |> mutate(grp = fct_reorder(grp, condval))
+re5 |> filter(lo > 0 | hi < 0) |> select(team = grp, condval, lo, hi)
+fig7 <- ggplot(re5, aes(condval, grp)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_linerange(aes(xmin = lo, xmax = hi), color = "grey60") +
+  geom_point(color = blue, size = 2) +
+  labs(title = "Estimated team random intercepts (final model)",
+       subtitle = "Deviation of team average TS% from the overall average",
+       x = "Deviation in TS% points (95% interval)", y = NULL)
+save_fig(fig7, "fig07_team_intercepts", 8, 7)
+save_fig(usage_plot(final, "Usage and TS% by position (final model)",
+                    "Lines = model estimates with 95% bands", TRUE),
+         "fig08_final_usage_by_position")
+```
+
+## Figure A1: Team slopes, separate regressions vs. multilevel (M6)
+
+```{r}
+#| fig-width: 12
+#| fig-height: 6
+team_info <- nba |>
+  group_by(team) |>
+  summarise(lo = min(usage), hi = max(usage), mean_ts = mean(ts), mean_usage = mean(usage))
+ols <- nba |>
+  group_by(team) |>
+  summarise(slope = coef(lm(ts ~ usage))[[2]]) |>
+  mutate(type = "A. Separate regression for each team")
+shrunk <- coef(reml$M6)$team |>
+  rownames_to_column("team") |>
+  transmute(team, slope = usage_c, type = "B. Multilevel model with random slopes")
+
+# Lines are drawn through each team's mean, to compare slopes only.
+# Panel B shows each team's baseline (guard) slope.
+figA1 <- bind_rows(ols, shrunk) |>
+  left_join(team_info, by = "team") |>
+  pivot_longer(c(lo, hi), values_to = "usage") |>
+  mutate(ts = mean_ts + slope * (usage - mean_usage)) |>
+  ggplot(aes(usage, ts, group = team)) +
+  geom_line(color = blue, alpha = 0.7) +
+  facet_wrap(~ type) +
+  coord_cartesian(ylim = c(50, 66)) +
+  labs(title = "Usage slopes by team: data vs. multilevel model",
+       x = "Usage rate (%)", y = "True shooting %")
+save_fig(figA1, "figA1_team_slopes", 11, 5.5)
+```
+
+## Figure A2: Usage by team pace (M7)
+
+```{r}
+pace_q <- quantile(nba$team_pace, c(0.1, 0.9))
+predA2 <- expand_grid(usage = seq(8, 35, 0.5), pace = unname(pace_q)) |>
+  mutate(usage_c = usage - mean(nba$usage), pace_c = pace - mean(nba$team_pace),
+         pos_group = factor("Guard", levels(nba$pos_group)), mpg_c = 0,
+         team_type = sprintf("%s team (pace %.1f)",
+                             if_else(pace == min(pace), "Slower", "Faster"), pace))
+predA2$fit <- predict(reml$M7, newdata = predA2, re.form = NA)
+figA2 <- ggplot(predA2, aes(usage, fit, color = team_type)) +
+  geom_line(linewidth = 1.4) +
+  scale_color_manual(values = c("#E8710A", blue)) +
+  coord_cartesian(ylim = c(52, 60)) +
+  labs(title = "Predicted TS% by usage for slower and faster teams",
+       subtitle = "Guard with average minutes",
+       x = "Usage rate (%)", y = "Predicted true shooting %", color = NULL) +
+  theme(legend.position = "top")
+save_fig(figA2, "figA2_usage_by_pace")
+```
