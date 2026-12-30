@@ -63,7 +63,7 @@ I then used R to carry out the exploratory data analysis at the player and team 
 distributions, correlations between variables, and interactions. I also compared our fitted models,
 checked the diagnostics of our final model, and discussed its effectiveness and findings.
 
-## AI assistance
+## AI Assistance
 
 After the course, I used Claude (Anthropic) to help reorganize the code and construct this repository.
 It also wrote some new code, including models and figures in the report missing from my original files, and drafted the README.
