@@ -5,6 +5,8 @@
 
 *Team project for STAT 4740, Multilevel and Mixed Modeling, at Cal Poly - San Luis Obispo (Fall 2026).*
 
+**Repository by Nico Ragasa** · [GitHub](https://github.com/naragasa)
+
 ![Usage and true shooting percentage by position](figures/fig08_final_usage_by_position.png)
 
 ## Key terms
