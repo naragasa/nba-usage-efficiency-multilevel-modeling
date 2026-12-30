@@ -7,6 +7,14 @@
 
 ![Usage and true shooting percentage by position](figures/fig08_final_usage_by_position.png)
 
+## Key terms
+
+- **True shooting percentage (TS%):** how efficiently a player scores, accounting for two-pointers, three-pointers and free throws. Higher is better.
+- **Usage rate:** the estimated share of a team's plays that a player finishes (with a shot, free throws or a turnover) while on the court. Higher means a bigger offensive role.
+- **Position:** players are grouped as guards (usually smaller ball handlers), forwards (versatile wing and frontcourt players) or centers (usually the tallest, playing near the basket).
+- **Pace:** the number of possessions a team has per game, adjusted to 48 minutes.
+- **3-point attempt rate:** the share of a team's shot attempts that are three-pointers.
+
 ## Findings
 
 - For guards and forwards, we detected no association between usage rate and true shooting percentage.
@@ -56,15 +64,15 @@ Rscript run_all.R
 
 ## Authors
 
-Lin Khant, Gil Lazar and Nico Ragasa.
+Lin Khant, Gil Lazar and Nico Ragasa
 
 **My contribution:** I developed the research question and defined the initial variables and units.
 I then used R to carry out the exploratory data analysis at the player and team levels, looking at variable
 distributions, correlations between variables, and interactions. I also compared our fitted models,
 checked the diagnostics of our final model, and discussed its effectiveness and findings.
 
-## AI Assistance
+## AI assistance
 
 After the course, I used Claude (Anthropic) to help reorganize the code and construct this repository.
-It also wrote some new code, including models and figures in the report missing from my original files, and drafted the README.
+It also wrote some new code, including code for models and figures in the report missing from my original files, and drafted the README.
 I reviewed the results.
